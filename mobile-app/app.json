@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Califnco Aqua",
+    "slug": "califnco-aqua",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "android": {
+      "package": "com.califnco.aqua",
+      "permissions": ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS"],
+      "adaptiveIcon": {
+        "backgroundColor": "#0284c7"
+      }
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Califnco Aqua to detect your delivery location on the map."
+        }
+      ],
+      "expo-notifications"
+    ]
+  }
+}

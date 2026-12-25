@@ -1,0 +1,249 @@
+{
+  "name": "Califnco Daily Instagram AI Post Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 10 * * *"
+            }
+          ]
+        }
+      },
+      "id": "node-schedule-trigger",
+      "name": "Daily 10 AM IST Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [180, 300]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "posted",
+              "lookupValue": "FALSE"
+            }
+          ]
+        },
+        "options": {
+          "returnAllMatches": false
+        }
+      },
+      "id": "node-read-sheet",
+      "name": "Pick Next Unposted Product",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [420, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_CRED_ID",
+          "name": "Google Sheets Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={{ $env.GEMINI_API_KEY }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [{\n    \"parts\": [{\n      \"text\": \"Write a crisp, high-converting Instagram product post caption for Califnco Water Solutions.\\nProduct: {{ $json.name }}\\nCategory: {{ $json.category }}\\nPrice: ₹{{ $json.price }}\\nHighlight: {{ $json.description }}\\n\\nRules: 2-3 punchy lines with subtle emojis, 1 call-to-action line mentioning 'Link in bio / DM for dealer pricing', followed by exactly 12 relevant hashtags on a new line. Return ONLY the final caption text, no markdown, no intro.\"\n    }]\n  }]\n}",
+        "options": {}
+      },
+      "id": "node-gemini-caption",
+      "name": "Gemini AI Caption + Hashtags",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api-inference.huggingface.co/models/black-forest-labs/FLUX.1-schnell",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{ $env.HF_API_TOKEN }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"inputs\": \"Ultra-clean luxury commercial e-commerce studio product photography of {{ $('Pick Next Unposted Product').item.json.name }}, modern {{ $('Pick Next Unposted Product').item.json.category }}, minimalist white marble kitchen counter background, crystal clear water droplets, soft morning sunlight, photorealistic 8k, no text, no watermarks, square 1:1 composition\"\n}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "node-hf-image",
+      "name": "Hugging Face AI Image Gen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [940, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.imgbb.com/1/upload?key={{ $env.IMGBB_API_KEY }}",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "image",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-imgbb-upload",
+      "name": "Upload Image to ImgBB (Public URL)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1180, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/{{ $env.IG_BUSINESS_ACCOUNT_ID }}/media",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "image_url", "value": "={{ $json.data.url }}" },
+            { "name": "caption", "value": "={{ $('Gemini AI Caption + Hashtags').item.json.candidates[0].content.parts[0].text }}" },
+            { "name": "access_token", "value": "={{ $env.META_PAGE_ACCESS_TOKEN }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-ig-container",
+      "name": "Create IG Media Container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1440, 300]
+    },
+    {
+      "parameters": {
+        "amount": 10,
+        "unit": "seconds"
+      },
+      "id": "node-wait",
+      "name": "Wait 10s for IG Processing",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1680, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/{{ $env.IG_BUSINESS_ACCOUNT_ID }}/media_publish",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "creation_id", "value": "={{ $('Create IG Media Container').item.json.id }}" },
+            { "name": "access_token", "value": "={{ $env.META_PAGE_ACCESS_TOKEN }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-ig-publish",
+      "name": "Publish to Instagram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1920, 300]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "sku": "={{ $('Pick Next Unposted Product').item.json.sku }}",
+            "posted": "TRUE",
+            "post_id": "={{ $json.id }}",
+            "posted_at": "={{ $now.toISO() }}",
+            "image_url": "={{ $('Upload Image to ImgBB (Public URL)').item.json.data.url }}"
+          },
+          "matchingColumns": ["sku"]
+        },
+        "options": {}
+      },
+      "id": "node-update-sheet",
+      "name": "Mark Posted in Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [2160, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_CRED_ID",
+          "name": "Google Sheets Account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Daily 10 AM IST Schedule": {
+      "main": [[{ "node": "Pick Next Unposted Product", "type": "main", "index": 0 }]]
+    },
+    "Pick Next Unposted Product": {
+      "main": [[{ "node": "Gemini AI Caption + Hashtags", "type": "main", "index": 0 }]]
+    },
+    "Gemini AI Caption + Hashtags": {
+      "main": [[{ "node": "Hugging Face AI Image Gen", "type": "main", "index": 0 }]]
+    },
+    "Hugging Face AI Image Gen": {
+      "main": [[{ "node": "Upload Image to ImgBB (Public URL)", "type": "main", "index": 0 }]]
+    },
+    "Upload Image to ImgBB (Public URL)": {
+      "main": [[{ "node": "Create IG Media Container", "type": "main", "index": 0 }]]
+    },
+    "Create IG Media Container": {
+      "main": [[{ "node": "Wait 10s for IG Processing", "type": "main", "index": 0 }]]
+    },
+    "Wait 10s for IG Processing": {
+      "main": [[{ "node": "Publish to Instagram", "type": "main", "index": 0 }]]
+    },
+    "Publish to Instagram": {
+      "main": [[{ "node": "Mark Posted in Google Sheet", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1"
+  },
+  "active": false
+}

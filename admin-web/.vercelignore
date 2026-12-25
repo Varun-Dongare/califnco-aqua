@@ -1,0 +1,14 @@
+# Never upload local env files, tests, or secrets to Vercel
+.env
+.env.*
+!.env.example
+api/__tests__/
+node_modules/
+dist/
+*serviceAccount*.json
+*firebase-adminsdk*.json
+*rzp-key*.csv
+*.pem
+*.key
+.git/
+*.log

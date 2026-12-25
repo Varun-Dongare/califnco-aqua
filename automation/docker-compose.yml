@@ -1,0 +1,36 @@
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: califnco-n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - GENERIC_TIMEZONE=Asia/Kolkata
+      - TZ=Asia/Kolkata
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./sample-products-sheet.csv:/files/products.csv:ro
+
+  # Bonus (+10 pts): Free Open-Source WhatsApp API (WAHA) for Daily WhatsApp Status
+  # Use a SECONDARY WhatsApp number only!
+  waha:
+    image: devlikeapro/waha:latest
+    container_name: califnco-waha
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - WHATSAPP_DEFAULT_ENGINE=NOWEB
+      - WAHA_PRINT_QR=true
+      - WAHA_API_KEY=califnco_waha_local_key
+    volumes:
+      - waha_sessions:/app/.sessions
+
+volumes:
+  n8n_data:
+  waha_sessions:

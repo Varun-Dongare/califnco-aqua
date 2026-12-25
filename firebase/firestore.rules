@@ -1,0 +1,294 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Shared Auth & Role Helpers ----------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    // Trusted admin authorization enforced independently by Firestore.
+    // Never relies on client env vars (such as VITE_ADMIN_EMAIL).
+    // Admin role can only be set via Firebase Console or trusted Admin SDK.
+    function isAdmin() {
+      return isSignedIn() && userExists() && userDoc().role == 'admin';
+    }
+
+    function isApprovedDealer() {
+      return isSignedIn()
+        && userExists()
+        && userDoc().role == 'dealer'
+        && userDoc().dealerStatus == 'approved';
+    }
+
+    function matchesAuthEmail(emailVal) {
+      return emailVal is string
+        && request.auth.token.email is string
+        && (emailVal == request.auth.token.email
+            || emailVal == request.auth.token.email.lower());
+    }
+
+    // ---------- 1. Users ----------
+    // - Self-signup may ONLY create role='customer' (dealerStatus='n/a')
+    //   OR role='dealer' (dealerStatus='pending'), with referralCredits=0.
+    // - Arbitrary extra fields are rejected via strict keys allowlist.
+    // - Profile updates by owner may ONLY touch explicitly allowed non-privileged fields.
+    match /users/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'name',
+          'email',
+          'phone',
+          'role',
+          'dealerStatus',
+          'businessName',
+          'gstNumber',
+          'city',
+          'referralCode',
+          'referredBy',
+          'referralCredits',
+          'expoPushToken',
+          'createdAt'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && matchesAuthEmail(request.resource.data.email)
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.phone is string
+        && request.resource.data.referralCredits == 0
+        && request.resource.data.createdAt == request.time
+        && (
+          (request.resource.data.role == 'customer' && request.resource.data.dealerStatus == 'n/a') ||
+          (request.resource.data.role == 'dealer' && request.resource.data.dealerStatus == 'pending')
+        );
+
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name',
+          'phone',
+          'businessName',
+          'gstNumber',
+          'city',
+          'expoPushToken',
+          'updatedAt'
+        ])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['updatedAt'])
+            || request.resource.data.updatedAt == request.time)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.dealerStatus == resource.data.dealerStatus
+        && request.resource.data.referralCredits == resource.data.referralCredits
+        && request.resource.data.referralCode == resource.data.referralCode
+        && request.resource.data.referredBy == resource.data.referredBy
+        && request.resource.data.createdAt == resource.data.createdAt
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // ---------- 2. Dealers (mirrored with users where role == 'dealer') ----------
+    // - Applicants can ONLY create their own record with dealerStatus='pending'.
+    // - Only Admin can approve/reject dealers or change privileged fields.
+    match /dealers/{dealerId} {
+      allow read: if isSignedIn() && (request.auth.uid == dealerId || isAdmin());
+
+      allow create: if isSignedIn()
+        && request.auth.uid == dealerId
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'userId',
+          'name',
+          'email',
+          'phone',
+          'businessName',
+          'gstNumber',
+          'city',
+          'dealerStatus',
+          'createdAt'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.userId == request.auth.uid
+        && matchesAuthEmail(request.resource.data.email)
+        && request.resource.data.businessName is string
+        && request.resource.data.businessName.size() > 0
+        && request.resource.data.dealerStatus == 'pending'
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && request.auth.uid == dealerId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name',
+          'phone',
+          'businessName',
+          'gstNumber',
+          'city',
+          'updatedAt'
+        ])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['updatedAt'])
+            || request.resource.data.updatedAt == request.time)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.dealerStatus == resource.data.dealerStatus
+        && request.resource.data.createdAt == resource.data.createdAt
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // ---------- 3. Products & Inventory ----------
+    // - Public catalog read; NO direct customer/dealer stock manipulation.
+    // - Stock decrements occur ONLY via trusted backend (Admin SDK) after
+    //   Razorpay payment signature verification, or by Admin.
+    match /products/{productId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ---------- 4. Orders ----------
+    // - Clients may ONLY create orders in a PENDING payment state:
+    //     paymentStatus == 'Pending'
+    //     status == 'Pending Payment'
+    //     razorpayPaymentId == '' (filled only by verified backend)
+    // - Clients can NEVER mark orders 'Paid'/'Confirmed', alter totals,
+    //   change ownership, or inject arbitrary fields.
+    // - Only trusted backend (Admin SDK after Razorpay HMAC signature check)
+    //   or Admin can update paymentStatus, status, or totals.
+    match /orders/{orderId} {
+      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+          'orderId',
+          'userId',
+          'orderRole',
+          'isBulkOrder',
+          'customerName',
+          'email',
+          'phone',
+          'address',
+          'coordinates',
+          'items',
+          'subtotal',
+          'discount',
+          'shipping',
+          'totalAmount',
+          'razorpayOrderId',
+          'razorpayPaymentId',
+          'paymentStatus',
+          'status',
+          'createdAt'
+        ])
+        && request.resource.data.orderId == orderId
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.paymentStatus == 'Pending'
+        && request.resource.data.status == 'Pending Payment'
+        && request.resource.data.razorpayPaymentId == ''
+        && request.resource.data.subtotal is number
+        && request.resource.data.subtotal >= 0
+        && request.resource.data.discount is number
+        && request.resource.data.discount >= 0
+        && request.resource.data.shipping is number
+        && request.resource.data.shipping >= 0
+        && request.resource.data.totalAmount is number
+        && request.resource.data.totalAmount >= 0
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0
+        && request.resource.data.items.size() <= 100
+        && request.resource.data.createdAt == request.time
+        && (
+          (request.resource.data.orderRole == 'customer' && request.resource.data.isBulkOrder == false) ||
+          (request.resource.data.orderRole == 'dealer' && request.resource.data.isBulkOrder == true && isApprovedDealer())
+        );
+
+      allow update, delete: if isAdmin();
+    }
+
+    // ---------- 5. Service Bookings ----------
+    match /serviceBookings/{bookingId} {
+      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+          'bookingId',
+          'userId',
+          'customerName',
+          'phone',
+          'email',
+          'serviceType',
+          'productName',
+          'preferredDate',
+          'timeSlot',
+          'address',
+          'notes',
+          'status',
+          'technician',
+          'createdAt'
+        ])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'Open'
+        && request.resource.data.technician == ''
+        && request.resource.data.createdAt == request.time;
+
+      allow update, delete: if isAdmin();
+    }
+
+    // ---------- 6. Notifications ----------
+    // - Only Admin / trusted backend can create alerts (prevents spoofed broadcasts or fake payment alerts).
+    // - Owners may only read their own/broadcast alerts and mark their own alerts as read.
+    match /notifications/{notifId} {
+      allow read: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.userId == request.auth.uid ||
+        resource.data.userId == 'all'
+      );
+      allow create: if isAdmin();
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read is bool
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ---------- 7. Referrals ----------
+    match /referrals/{referralId} {
+      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+          'userId',
+          'referralCode',
+          'referredEmail',
+          'status',
+          'createdAt'
+        ])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if isAdmin();
+    }
+
+    // ---------- Default Deny All ----------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

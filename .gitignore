@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Environment variables & secrets (NEVER commit!)
+.env
+.env.*
+*/.env
+*/.env.*
+!.env.example
+!*/.env.example
+*serviceAccount*.json
+*firebase-adminsdk*.json
+*rzp-key*.csv
+*.pem
+*.key
+
+# Vercel local link metadata
+.vercel/
+*/.vercel/
+
+# Build outputs
+dist/
+*/dist/
+build/
+.expo/
+*/.expo/
+web-build/
+android/
+ios/
+
+# Logs & OS junk
+*.log
+npm-debug.log*
+yarn-error.log*
+.DS_Store
+Thumbs.db
+
+# Generated automation assets
+automation/generated/

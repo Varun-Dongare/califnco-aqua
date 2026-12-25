@@ -1,0 +1,84 @@
+{
+  "name": "Califnco Bonus - Daily WhatsApp Status via WAHA",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "5 10 * * *"
+            }
+          ]
+        }
+      },
+      "id": "waha-schedule",
+      "name": "Daily 10:05 AM IST Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [180, 300]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "posted",
+              "lookupValue": "TRUE"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "waha-sheet",
+      "name": "Get Latest Posted Product",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://waha:3000/api/default/status/image",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-Api-Key", "value": "califnco_waha_local_key" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"file\": {\n    \"mimetype\": \"image/jpeg\",\n    \"filename\": \"product.jpg\",\n    \"url\": \"{{ $json.image_url }}\"\n  },\n  \"caption\": \"💧 Featured Today: {{ $json.name }}\\nPrice: ₹{{ $json.price }}\\n{{ $json.description }}\\n\\nOrder via Califnco Aqua App!\"\n}",
+        "options": {}
+      },
+      "id": "waha-post-status",
+      "name": "Post to WhatsApp Status (WAHA)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 300]
+    }
+  ],
+  "connections": {
+    "Daily 10:05 AM IST Schedule": {
+      "main": [[{ "node": "Get Latest Posted Product", "type": "main", "index": 0 }]]
+    },
+    "Get Latest Posted Product": {
+      "main": [[{ "node": "Post to WhatsApp Status (WAHA)", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata"
+  },
+  "active": false
+}
