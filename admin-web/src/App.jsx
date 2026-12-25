@@ -18,6 +18,7 @@ import {
   LayoutDashboard,
   ShoppingBag,
   Users,
+  UserCheck,
   Wrench,
   Package,
   Bell,
@@ -36,6 +37,7 @@ import seedProductsData from './data/products-catalog.json';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import OrdersPage from './pages/OrdersPage';
+import CustomersPage from './pages/CustomersPage';
 import DealersPage from './pages/DealersPage';
 import ServiceDeskPage from './pages/ServiceDeskPage';
 import CatalogPage from './pages/CatalogPage';
@@ -96,6 +98,20 @@ const DEMO_ORDERS = [
   },
 ];
 
+const DEMO_CUSTOMERS = [
+  {
+    id: 'cust-demo-1',
+    name: 'Karthik Subramanian',
+    email: 'karthik.s@example.com',
+    phone: '+919840123456',
+    city: 'Chennai',
+    role: 'customer',
+    referralCode: 'KART4102',
+    referralCredits: 200,
+    createdAt: new Date(Date.now() - 10 * 24 * 3600 * 1000).toISOString(),
+  },
+];
+
 const DEMO_DEALERS = [
   {
     id: 'dlr-1',
@@ -143,6 +159,7 @@ const DEMO_BOOKINGS = [
 const NAV = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'orders', label: 'Orders', icon: ShoppingBag },
+  { id: 'customers', label: 'Customers', icon: UserCheck },
   { id: 'dealers', label: 'Dealers', icon: Users },
   { id: 'service', label: 'Service Desk', icon: Wrench },
   { id: 'catalog', label: 'Catalog (52+)', icon: Package },
@@ -160,6 +177,7 @@ export default function App() {
   const [authError, setAuthError] = useState('');
 
   const [orders, setOrders] = useState(DEMO_ORDERS);
+  const [customers, setCustomers] = useState(DEMO_CUSTOMERS);
   const [dealers, setDealers] = useState(DEMO_DEALERS);
   const [bookings, setBookings] = useState(DEMO_BOOKINGS);
   const [products, setProducts] = useState(seedProductsData);
@@ -263,6 +281,14 @@ export default function App() {
       setDealers(Array.from(map.values()));
     };
 
+    const unsubCustomers = onSnapshot(
+      query(collection(db, 'users'), where('role', '==', 'customer')),
+      (snap) => {
+        setCustomers(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      },
+      (err) => console.error('Customers snapshot error:', err)
+    );
+
     const unsubDealersUsers = onSnapshot(
       query(collection(db, 'users'), where('role', '==', 'dealer')),
       (snap) => {
@@ -309,6 +335,7 @@ export default function App() {
 
     return () => {
       unsubOrders();
+      unsubCustomers();
       unsubDealersUsers();
       unsubDealersMirror();
       unsubBookings();
@@ -673,6 +700,9 @@ export default function App() {
         )}
         {tab === 'orders' && (
           <OrdersPage orders={orders} onUpdateOrderStatus={handleUpdateOrderStatus} />
+        )}
+        {tab === 'customers' && (
+          <CustomersPage customers={customers} orders={orders} />
         )}
         {tab === 'dealers' && (
           <DealersPage dealers={dealers} onSetDealerStatus={handleSetDealerStatus} />
