@@ -12,7 +12,6 @@ import {
   addDoc,
   collection,
   onSnapshot,
-  orderBy,
   query,
   serverTimestamp,
   where,
@@ -44,14 +43,24 @@ export default function ServiceBookingScreen() {
       setBookings(demoBookings);
       return;
     }
+    // Query without orderBy to avoid requiring a composite index; sort client-side.
     const q = query(
       collection(db, 'serviceBookings'),
-      where('userId', '==', user.uid),
-      orderBy('createdAt', 'desc')
+      where('userId', '==', user.uid)
     );
-    return onSnapshot(q, (snap) => {
-      setBookings(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    });
+    return onSnapshot(
+      q,
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        list.sort((a, b) => {
+          const ta = typeof a.createdAt?.toMillis === 'function' ? a.createdAt.toMillis() : new Date(a.createdAt || 0).getTime();
+          const tb = typeof b.createdAt?.toMillis === 'function' ? b.createdAt.toMillis() : new Date(b.createdAt || 0).getTime();
+          return tb - ta;
+        });
+        setBookings(list);
+      },
+      (err) => console.warn('Service bookings listener error:', err?.message)
+    );
   }, [user, demoBookings]);
 
   const handleBook = async () => {

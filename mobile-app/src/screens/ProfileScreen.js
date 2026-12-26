@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, Share, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
-import { collection, onSnapshot, orderBy, query, where } from 'firebase/firestore';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -14,15 +14,23 @@ export default function ProfileScreen() {
 
   useEffect(() => {
     if (!isFirebaseConfigured || !db || !user || user.isDemo) return;
+    // Query without orderBy to avoid requiring a composite index; sort client-side.
     const q = query(
       collection(db, 'notifications'),
-      where('userId', 'in', [user.uid, 'all']),
-      orderBy('createdAt', 'desc')
+      where('userId', 'in', [user.uid, 'all'])
     );
     return onSnapshot(
       q,
-      (snap) => setAlerts(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      () => {}
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        list.sort((a, b) => {
+          const ta = typeof a.createdAt?.toMillis === 'function' ? a.createdAt.toMillis() : new Date(a.createdAt || 0).getTime();
+          const tb = typeof b.createdAt?.toMillis === 'function' ? b.createdAt.toMillis() : new Date(b.createdAt || 0).getTime();
+          return tb - ta;
+        });
+        setAlerts(list);
+      },
+      (err) => console.warn('Notifications listener error:', err?.message)
     );
   }, [user]);
 

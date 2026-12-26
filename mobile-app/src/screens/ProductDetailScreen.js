@@ -41,7 +41,7 @@ export default function ProductDetailScreen({ route, navigation }) {
     addItem(product, qty, unitPrice);
     Alert.alert('Added to Cart', `${qty}× ${product.name} added!`, [
       { text: 'Keep Shopping' },
-      { text: 'Go to Cart', onPress: () => navigation.navigate('CartTab') },
+      { text: 'Go to Cart', onPress: () => navigation.navigate('MainTabs', { screen: 'CartTab' }) },
     ]);
   };
 
