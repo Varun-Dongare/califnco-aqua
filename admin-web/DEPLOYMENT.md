@@ -13,7 +13,7 @@ This folder deploys **both** the React + Vite Admin Panel **and** the 3 server-s
 | **Framework Preset** | `Vite` |
 | **Build Command** | `npm run build` |
 | **Output Directory** | `dist` |
-| **Node.js Version** | `22.x` *(matches `firebase-admin@14.7.0` requirement `>=22`)* |
+| **Node.js Version** | `22.x` *(compatible with `firebase-admin@13.6.0` requirement `>=18`)* |
 
 ### Serverless API Routes Deployed Automatically
 | Route | File | Role |
