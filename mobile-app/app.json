@@ -8,7 +8,11 @@
     "newArchEnabled": true,
     "android": {
       "package": "com.califnco.aqua",
-      "permissions": ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS"],
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "POST_NOTIFICATIONS"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#0284c7"
       }
@@ -20,7 +24,10 @@
           "locationWhenInUsePermission": "Allow Califnco Aqua to detect your delivery location on the map."
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      "expo-asset",
+      "expo-font",
+      "expo-status-bar"
     ]
   }
 }
