@@ -2,7 +2,7 @@
 
 Because Docker Desktop is not required with **Make.com** (1,000 free ops/month, explicitly allowed in the assignment PDF under *"Tool Flexibility & Free Tiers"*), you can build and activate the full **25-point mandatory daily Instagram automation** in ~15 minutes.
 
-> **Alternative note for submission:** *"Used Make.com free tier instead of self-hosted n8n Docker because Docker was not installed locally; same daily schedule, Google Sheets queue, Gemini AI captions, AI image generation, ImgBB hosting, and Meta Graph API publishing."*
+> **Alternative note for submission:** *"Used Make.com free tier instead of self-hosted n8n Docker (Docker not installed locally), `gemini-3.5-flash-lite` (Google deprecated 2.0/2.5 Flash for new keys), and Pollinations.ai (zero-key, zero-card) because Hugging Face Inference Providers retired `hf-inference` for FLUX/SDXL (`410`) and now requires a credit card for `fal-ai` (`402`). Same daily schedule, Google Sheets queue, AI captions, AI images, ImgBB hosting, and Meta Graph API publishing — 100% ₹0 cost."*
 
 ---
 
@@ -26,7 +26,7 @@ Create a new Scenario named **`Califnco Daily Instagram AI Post`**, and connect 
 - **Maximum number of returned rows:** **`1`** *(crucial: posts 1 product per day!)*.
 
 ### Module 2 — HTTP: `Make a request` *(Gemini AI Caption + 12 Hashtags)*
-- **URL:** `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=YOUR_GEMINI_API_KEY`
+- **URL:** `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=YOUR_GEMINI_API_KEY`
 - **Method:** `POST`
 - **Headers:** `Content-Type` = `application/json`
 - **Body type:** `Raw` → `JSON (application/json)`

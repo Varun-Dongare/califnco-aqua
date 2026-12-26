@@ -57,7 +57,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={{ $env.GEMINI_API_KEY }}",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={{ $env.GEMINI_API_KEY }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -77,18 +77,8 @@
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "https://api-inference.huggingface.co/models/black-forest-labs/FLUX.1-schnell",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            { "name": "Authorization", "value": "Bearer {{ $env.HF_API_TOKEN }}" },
-            { "name": "Content-Type", "value": "application/json" }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"inputs\": \"Ultra-clean luxury commercial e-commerce studio product photography of {{ $('Pick Next Unposted Product').item.json.name }}, modern {{ $('Pick Next Unposted Product').item.json.category }}, minimalist white marble kitchen counter background, crystal clear water droplets, soft morning sunlight, photorealistic 8k, no text, no watermarks, square 1:1 composition\"\n}",
+        "method": "GET",
+        "url": "=https://image.pollinations.ai/prompt/{{ encodeURIComponent('Ultra-clean luxury commercial studio product photography of ' + $('Pick Next Unposted Product').item.json.name + ', modern ' + $('Pick Next Unposted Product').item.json.category + ', minimalist white marble kitchen counter background, crystal clear water droplets, soft morning sunlight, photorealistic, no text, no watermarks') }}?width=1024&height=1024&nologo=true",
         "options": {
           "response": {
             "response": {
