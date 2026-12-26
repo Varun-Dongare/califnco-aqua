@@ -257,10 +257,20 @@ export default function App() {
   useEffect(() => {
     if (!isFirebaseConfigured || !db || !user || demoMode) return;
 
+    const toMs = (v) =>
+      typeof v?.toMillis === 'function'
+        ? v.toMillis()
+        : typeof v?.seconds === 'number'
+        ? v.seconds * 1000
+        : new Date(v || 0).getTime() || 0;
+
+    // Fetch without orderBy so documents without createdAt never vanish; sort client-side.
     const unsubOrders = onSnapshot(
-      query(collection(db, 'orders'), orderBy('createdAt', 'desc')),
+      collection(db, 'orders'),
       (snap) => {
-        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => toMs(b.createdAt) - toMs(a.createdAt));
         if (prevOrderCountRef.current > 0 && list.length > prevOrderCountRef.current) {
           showToast(`New live order received: ${list[0].orderId || list[0].id}`, 'success');
         }
