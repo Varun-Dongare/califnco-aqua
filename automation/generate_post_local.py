@@ -14,7 +14,7 @@ import urllib.request
 import urllib.parse
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-CATALOG = json.loads((ROOT / "shared" / "products-catalog.json").read_text(encoding="utf-8"))
+CATALOG = json.loads((ROOT / "shared" / "products-catalog.json").read_text(encoding="utf-8-sig"))
 OUT_DIR = ROOT / "automation" / "generated"
 OUT_DIR.mkdir(exist_ok=True)
 
